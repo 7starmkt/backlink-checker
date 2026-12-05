@@ -39,14 +39,19 @@ async function mozRequest(endpoint, body) {
   const { accessId, secretKey } = await chrome.storage.sync.get(["accessId", "secretKey"]);
   if (!accessId || !secretKey) throw new Error("Add your Moz API key in Settings (⚙) first.");
 
-  const res = await fetch(`${API}/${endpoint}`, {
+  let res;
+  try {
+    res = await fetch(`${API}/${endpoint}`, {
     method: "POST",
     headers: {
       "Authorization": "Basic " + btoa(`${accessId}:${secretKey}`),
       "Content-Type": "application/json"
     },
     body: JSON.stringify(body)
-  });
+    });
+  } catch (_) {
+    throw new Error("Couldn't reach Moz. Check your internet connection and try again.");
+  }
   if (res.status === 401) throw new Error("Moz rejected the API key. Check it in Settings.");
   if (res.status === 429) throw new Error("Moz rate limit or monthly quota reached. Try again later.");
   if (!res.ok) throw new Error(`Moz API error (${res.status}).`);
@@ -55,9 +60,10 @@ async function mozRequest(endpoint, body) {
 
 async function run() {
   const scope = $("scope").value;
-  let target = $("domain").value.trim().replace(/^https?:\/\//, "").replace(/\/+$/, "");
+  let target = $("domain").value.trim().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/+$/, "");
   if (!target) return setStatus("Enter a website.", true);
-  if (scope === "page" && $("domain").dataset.pageUrl) {
+  const tabHost = $("domain").dataset.pageUrl ? new URL($("domain").dataset.pageUrl).hostname.replace(/^www\./, "") : "";
+  if (scope === "page" && tabHost && target === tabHost) {
     target = $("domain").dataset.pageUrl.replace(/^https?:\/\//, "");
   } else if (scope === "root_domain") {
     target = target.split("/")[0] + "/";
@@ -154,7 +160,8 @@ function exportCsv() {
   const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
   const a = document.createElement("a");
   a.href = url;
-  a.download = `backlinks-${$("domain").value.trim() || "site"}.csv`;
+  const name = $("domain").value.trim().replace(/^https?:\/\//, "").replace(/^www\./, "").split("/")[0].replace(/[^a-z0-9.-]/gi, "") || "site";
+  a.download = `backlinks-${name}.csv`;
   a.click();
   URL.revokeObjectURL(url);
 }
