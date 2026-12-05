@@ -1,0 +1,30 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Backlink Checker Settings</title>
+  <style>
+    body { font: 14px/1.5 -apple-system, "Segoe UI", Roboto, sans-serif; max-width: 520px; margin: 40px auto; padding: 0 16px; color: #1d2330; }
+    h1 { color: #1f3c88; font-size: 20px; }
+    label { display: block; font-weight: 600; margin-top: 14px; }
+    input { width: 100%; padding: 8px; border: 1px solid #cfd5e3; border-radius: 6px; font: inherit; margin-top: 4px; }
+    button { margin-top: 16px; padding: 8px 16px; border: 0; border-radius: 6px; background: #1f3c88; color: #fff; font-weight: 600; cursor: pointer; }
+    .note { color: #667; font-size: 13px; }
+    #saved { color: #067647; margin-left: 10px; }
+  </style>
+</head>
+<body>
+  <h1>Backlink Checker Settings</h1>
+  <p class="note">This extension uses the Moz Links API. Create a free Moz account, then copy your Access ID and Secret Key from the Moz API dashboard (moz.com/api). Your key stays in your Chrome profile.</p>
+
+  <label for="accessId">Moz Access ID</label>
+  <input id="accessId" type="text" autocomplete="off">
+
+  <label for="secretKey">Moz Secret Key</label>
+  <input id="secretKey" type="password" autocomplete="off">
+
+  <button id="save">Save</button><span id="saved"></span>
+
+  <script src="options.js"></script>
+</body>
+</html>

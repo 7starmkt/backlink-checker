@@ -1,0 +1,43 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <h1>Backlink Checker</h1>
+    <a href="#" id="settings" title="Settings">⚙</a>
+  </header>
+
+  <div class="target">
+    <input id="domain" type="text" placeholder="example.com">
+    <select id="scope">
+      <option value="root_domain">Whole domain</option>
+      <option value="page">This page only</option>
+    </select>
+    <button id="check">Check</button>
+  </div>
+
+  <div id="summary" class="summary hidden">
+    <div><span id="da">–</span><label>Domain Authority</label></div>
+    <div><span id="total">–</span><label>Backlinks found</label></div>
+    <div><span id="dofollow">–</span><label>Dofollow</label></div>
+  </div>
+
+  <div class="filters hidden" id="filters">
+    <input id="search" type="text" placeholder="Filter by site or anchor…">
+    <select id="followFilter">
+      <option value="all">All links</option>
+      <option value="dofollow">Dofollow</option>
+      <option value="nofollow">Nofollow</option>
+    </select>
+    <button id="export" class="secondary">Export CSV</button>
+  </div>
+
+  <div id="status" class="status"></div>
+  <ul id="results"></ul>
+
+  <script src="popup.js"></script>
+</body>
+</html>
