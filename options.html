@@ -15,13 +15,10 @@
 </head>
 <body>
   <h1>Backlink Checker Settings</h1>
-  <p class="note">This extension uses the Moz Links API. Create a free Moz account, then copy your Access ID and Secret Key from the Moz API dashboard (moz.com/api). Your key stays in your Chrome profile.</p>
+  <p class="note">This extension uses the Moz API. Go to moz.com/api/dashboard, click "Add Token", and paste the token below. The free plan is enough. Your token stays in your Chrome profile.</p>
 
-  <label for="accessId">Moz Access ID</label>
-  <input id="accessId" type="text" autocomplete="off">
-
-  <label for="secretKey">Moz Secret Key</label>
-  <input id="secretKey" type="password" autocomplete="off">
+  <label for="mozToken">Moz API Token</label>
+  <input id="mozToken" type="password" autocomplete="off">
 
   <button id="save">Save</button><span id="saved"></span>
 

@@ -1,10 +1,10 @@
 {
   "manifest_version": 3,
   "name": "Backlink Checker",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "See the backlinks pointing to the website you're on, with domain authority and dofollow/nofollow status.",
   "permissions": ["activeTab", "storage"],
-  "host_permissions": ["https://lsapi.seomoz.com/*"],
+  "host_permissions": ["https://api.moz.com/*"],
   "action": {
     "default_popup": "popup.html",
     "default_title": "Backlink Checker",

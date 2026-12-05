@@ -1,4 +1,5 @@
-const API = "https://lsapi.seomoz.com/v2";
+const API = "https://api.moz.com/jsonrpc";
+const LIMIT = 10; // rows per check; raise if you have a paid Moz plan
 const $ = (id) => document.getElementById(id);
 
 let links = [];
@@ -24,9 +25,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   } catch (_) {}
 
-  const { accessId, secretKey } = await chrome.storage.sync.get(["accessId", "secretKey"]);
-  if (!accessId || !secretKey) {
-    setStatus("Add your free Moz API key in Settings (⚙) to get started.", true);
+  const { mozToken } = await chrome.storage.sync.get(["mozToken"]);
+  if (!mozToken) {
+    setStatus("Add your free Moz API token in Settings (⚙) to get started.", true);
   }
 });
 
@@ -35,38 +36,42 @@ function setStatus(msg, isError = false) {
   $("status").className = "status" + (isError ? " error" : "");
 }
 
-async function mozRequest(endpoint, body) {
-  const { accessId, secretKey } = await chrome.storage.sync.get(["accessId", "secretKey"]);
-  if (!accessId || !secretKey) throw new Error("Add your Moz API key in Settings (⚙) first.");
+async function mozRequest(method, data) {
+  const { mozToken } = await chrome.storage.sync.get(["mozToken"]);
+  if (!mozToken) throw new Error("Add your Moz API token in Settings (⚙) first.");
 
   let res;
   try {
-    res = await fetch(`${API}/${endpoint}`, {
-    method: "POST",
-    headers: {
-      "Authorization": "Basic " + btoa(`${accessId}:${secretKey}`),
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify(body)
+    res = await fetch(API, {
+      method: "POST",
+      headers: { "x-moz-token": mozToken, "Content-Type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: crypto.randomUUID(), method, params: { data } })
     });
   } catch (_) {
     throw new Error("Couldn't reach Moz. Check your internet connection and try again.");
   }
-  if (res.status === 401) throw new Error("Moz rejected the API key. Check it in Settings.");
+  if (res.status === 401 || res.status === 403) throw new Error("Moz rejected the API token. Check it in Settings.");
   if (res.status === 429) throw new Error("Moz rate limit or monthly quota reached. Try again later.");
   if (!res.ok) throw new Error(`Moz API error (${res.status}).`);
-  return res.json();
+  const json = await res.json();
+  if (json.error) {
+    const msg = json.error.message || "Unknown error";
+    if (/quota|limit|rate/i.test(msg)) throw new Error("Moz monthly quota or rate limit reached. " + msg);
+    if (/token|auth|unauthori/i.test(msg)) throw new Error("Moz rejected the API token. Check it in Settings.");
+    throw new Error("Moz API error: " + msg);
+  }
+  return json.result || {};
 }
 
 async function run() {
-  const scope = $("scope").value;
+  const scope = $("scope").value; // "domain" or "url"
   let target = $("domain").value.trim().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/+$/, "");
   if (!target) return setStatus("Enter a website.", true);
   const tabHost = $("domain").dataset.pageUrl ? new URL($("domain").dataset.pageUrl).hostname.replace(/^www\./, "") : "";
-  if (scope === "page" && tabHost && target === tabHost) {
+  if (scope === "url" && tabHost && target === tabHost) {
     target = $("domain").dataset.pageUrl.replace(/^https?:\/\//, "");
-  } else if (scope === "root_domain") {
-    target = target.split("/")[0] + "/";
+  } else if (scope === "domain") {
+    target = target.split("/")[0];
   }
 
   $("check").disabled = true;
@@ -74,40 +79,37 @@ async function run() {
   $("results").innerHTML = "";
 
   try {
-    const [metrics, linkData] = await Promise.all([
-      mozRequest("url_metrics", { targets: [target] }).catch(() => null),
-      mozRequest("links", {
-        target,
-        target_scope: scope,
-        sort: "source_domain_authority",
-        filter: "external",
-        limit: 50
-      })
-    ]);
-
-    const m = metrics?.results?.[0] || {};
-    links = (linkData.results || []).map((r) => {
-      const src = r.source || {};
-      const tgt = r.target || {};
-      const nofollow = r.nofollow === true || (Array.isArray(r.attributes) && r.attributes.includes("nofollow"));
-      return {
-        sourcePage: src.page || src.url || "",
-        sourceDomain: src.root_domain || src.subdomain || "",
-        sourceDA: src.domain_authority ?? "",
-        targetPage: tgt.page || tgt.url || "",
-        anchor: r.anchor_text || "",
-        nofollow
-      };
+    // One request per check to save free-plan quota. Domain Authority comes from the target metrics in the same response.
+    const data = await mozRequest("data.site.link.list", {
+      site_query: { query: target, scope },
+      options: { filters: ["external"] },
+      offset: { limit: LIMIT }
     });
 
-    $("da").textContent = m.domain_authority ?? "–";
+    let da = "–";
+    links = (data.links || []).map((r) => {
+      const src = r.source_site_metrics || {};
+      const tgt = r.target_site_metrics || {};
+      if (da === "–" && tgt.domain_authority != null) da = tgt.domain_authority;
+      return {
+        sourcePage: src.page || "",
+        sourceDomain: src.root_domain || src.subdomain || "",
+        sourceDA: src.domain_authority ?? "",
+        targetPage: tgt.page || "",
+        anchor: r.anchor_text || "",
+        nofollow: r.nofollow === true
+      };
+    });
+    links.sort((a, b) => (Number(b.sourceDA) || 0) - (Number(a.sourceDA) || 0));
+
+    $("da").textContent = da;
     $("total").textContent = links.length;
     $("dofollow").textContent = links.filter((l) => !l.nofollow).length;
     $("summary").classList.remove("hidden");
     $("filters").classList.remove("hidden");
 
     if (!links.length) setStatus("No backlinks found in Moz's index for this target yet.");
-    else setStatus(`Top ${links.length} backlinks by linking site authority.`);
+    else setStatus(`Showing ${links.length} backlinks (free plan: ${LIMIT} per check to save quota).`);
     render();
   } catch (err) {
     setStatus(err.message, true);
