@@ -1,6 +1,6 @@
 # Backlink Checker (Chrome Extension)
 
-Shows the backlinks pointing to the website you're on: linking site, Domain Authority, anchor text, and dofollow/nofollow. Filter the list and export it to CSV.
+Shows the backlinks pointing to the website you're on: Domain Authority, total backlinks, total linking domains, and the top linking websites with their authority and dofollow/nofollow status. Filter the list and export it to CSV.
 
 ## Install
 1. Unzip this folder.
@@ -14,6 +14,6 @@ Shows the backlinks pointing to the website you're on: linking site, Domain Auth
 3. Click the extension, then the ⚙ icon, paste the token, and Save.
 
 ## Use
-Open any site (e.g. 7starmarketplace.com), click the extension, choose **Whole domain** or **This page only**, and hit **Check**. Each check shows up to 10 backlinks, sorted by the linking site's Domain Authority, using one API request.
+Open any site (e.g. 7starmarketplace.com), click the extension, choose **Whole domain** or **This page only**, and hit **Check**. Each check shows your totals plus the top 10 linking websites (one row per website), sorted by Domain Authority. Each check uses 2 API requests.
 
 Note: the free Moz API plan has a small monthly quota, so each check uses some of it. To show more links per check on a paid plan, raise `LIMIT` at the top of `popup.js`.

@@ -79,37 +79,41 @@ async function run() {
   $("results").innerHTML = "";
 
   try {
-    // One request per check to save free-plan quota. Domain Authority comes from the target metrics in the same response.
-    const data = await mozRequest("data.site.link.list", {
-      site_query: { query: target, scope },
-      options: { filters: ["external"] },
-      offset: { limit: LIMIT }
-    });
+    // 2 requests per check: real totals + top linking domains (one row per website).
+    const isDomain = scope === "domain";
+    const [metrics, data] = await Promise.all([
+      mozRequest("data.site.metrics.fetch", { site_query: { query: target, scope } }).catch(() => null),
+      mozRequest("data.site.linking-domain.list", {
+        site_query: { query: target, scope },
+        options: { sort: "source_domain_authority", filters: ["external"] },
+        offset: { limit: LIMIT }
+      })
+    ]);
 
-    let da = "–";
-    links = (data.links || []).map((r) => {
-      const src = r.source_site_metrics || {};
-      const tgt = r.target_site_metrics || {};
-      if (da === "–" && tgt.domain_authority != null) da = tgt.domain_authority;
+    links = (data.linking_domains || []).map((d) => {
+      const sm = d.site_metrics || {};
+      const total = Number(d.targeted_pages) || 0;
+      const nf = Number(d.targeted_nofollow_pages) || 0;
       return {
-        sourcePage: src.page || "",
-        sourceDomain: src.root_domain || src.subdomain || "",
-        sourceDA: src.domain_authority ?? "",
-        targetPage: tgt.page || "",
-        anchor: r.anchor_text || "",
-        nofollow: r.nofollow === true
+        sourceDomain: sm.root_domain || sm.subdomain || sm.page || "",
+        sourceDA: sm.domain_authority ?? "",
+        linkCount: total,
+        nofollowCount: nf,
+        nofollow: total > 0 && nf >= total
       };
     });
     links.sort((a, b) => (Number(b.sourceDA) || 0) - (Number(a.sourceDA) || 0));
 
-    $("da").textContent = da;
-    $("total").textContent = links.length;
-    $("dofollow").textContent = links.filter((l) => !l.nofollow).length;
+    const m = metrics?.site_metrics || {};
+    const fmt = (n) => (n == null ? "–" : Number(n).toLocaleString());
+    $("da").textContent = m.domain_authority ?? "–";
+    $("total").textContent = fmt(isDomain ? m.external_pages_to_root_domain : m.external_pages_to_page);
+    $("dofollow").textContent = fmt(isDomain ? m.root_domains_to_root_domain : m.root_domains_to_page);
     $("summary").classList.remove("hidden");
     $("filters").classList.remove("hidden");
 
     if (!links.length) setStatus("No backlinks found in Moz's index for this target yet.");
-    else setStatus(`Showing ${links.length} backlinks (free plan: ${LIMIT} per check to save quota).`);
+    else setStatus(`Top ${links.length} linking websites by Domain Authority.`);
     render();
   } catch (err) {
     setStatus(err.message, true);
@@ -126,38 +130,39 @@ function render() {
 
   links
     .filter((l) => f === "all" || (f === "nofollow") === l.nofollow)
-    .filter((l) => !q || `${l.sourcePage} ${l.sourceDomain} ${l.anchor}`.toLowerCase().includes(q))
+    .filter((l) => !q || l.sourceDomain.toLowerCase().includes(q))
     .forEach((l) => {
       const li = document.createElement("li");
 
       const top = document.createElement("div");
       top.className = "top";
       const a = document.createElement("a");
-      a.href = "https://" + l.sourcePage.replace(/^https?:\/\//, "");
+      a.href = "https://" + l.sourceDomain.replace(/^https?:\/\//, "");
       a.target = "_blank";
-      a.textContent = l.sourceDomain || l.sourcePage;
+      a.textContent = l.sourceDomain;
       const badge = document.createElement("span");
       badge.className = "badge " + (l.nofollow ? "nofollow" : "dofollow");
       badge.textContent = l.nofollow ? "nofollow" : "dofollow";
       top.append(a, badge);
 
-      const anchor = document.createElement("div");
-      anchor.className = "anchor";
-      anchor.textContent = l.anchor ? `Anchor: "${l.anchor}"` : "Anchor: (image or empty)";
+      const info = document.createElement("div");
+      info.className = "anchor";
+      info.textContent = `${l.linkCount.toLocaleString()} link${l.linkCount === 1 ? "" : "s"} to your site` +
+        (l.nofollowCount ? ` (${l.nofollowCount.toLocaleString()} nofollow)` : "");
 
       const meta = document.createElement("div");
       meta.className = "meta";
-      meta.textContent = `DA ${l.sourceDA || "?"} · ${l.sourcePage} → ${l.targetPage}`;
+      meta.textContent = `Domain Authority ${l.sourceDA === "" ? "?" : l.sourceDA}`;
 
-      li.append(top, anchor, meta);
+      li.append(top, info, meta);
       list.appendChild(li);
     });
 }
 
 function exportCsv() {
   const esc = (v) => `"${String(v).replace(/"/g, '""')}"`;
-  const rows = [["Source Domain", "Source Page", "Source DA", "Anchor Text", "Target Page", "Type"]];
-  links.forEach((l) => rows.push([l.sourceDomain, l.sourcePage, l.sourceDA, l.anchor, l.targetPage, l.nofollow ? "nofollow" : "dofollow"]));
+  const rows = [["Linking Domain", "Domain Authority", "Links To Site", "Nofollow Links", "Type"]];
+  links.forEach((l) => rows.push([l.sourceDomain, l.sourceDA, l.linkCount, l.nofollowCount, l.nofollow ? "nofollow" : "dofollow"]));
   const csv = rows.map((r) => r.map(esc).join(",")).join("\n");
   const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
   const a = document.createElement("a");
